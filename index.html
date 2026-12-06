@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="manus-game-loading-screen" content="1">
+  <title>Nexus;Zero</title>
+  <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #070a0e; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+    #canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #loading {
+      position: fixed; inset: 0; z-index: 2; display: grid; align-content: end; justify-items: start;
+      gap: 14px; padding: clamp(24px, 6vw, 96px); color: #e9eff4;
+      background:
+        radial-gradient(120% 90% at 78% 18%, rgba(96, 148, 172, 0.30), transparent 60%),
+        radial-gradient(90% 70% at 20% 90%, rgba(224, 164, 92, 0.16), transparent 65%),
+        linear-gradient(180deg, #0a1118 0%, #070a0e 70%);
+    }
+    /* Rain streaks drawn purely in CSS so they are visible before the game data loads. */
+    #loading::before {
+      content: ""; position: absolute; inset: -20% -10%;
+      background-image:
+        repeating-linear-gradient(103deg, rgba(190, 215, 230, 0.10) 0 1px, transparent 1px 9px),
+        repeating-linear-gradient(103deg, rgba(190, 215, 230, 0.05) 0 1px, transparent 1px 23px);
+      background-size: 220px 420px, 340px 620px;
+      animation: rain 1.1s linear infinite;
+      pointer-events: none;
+    }
+    #loading::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(120% 100% at 50% 45%, transparent 45%, rgba(3, 5, 8, 0.85) 100%);
+    }
+    @keyframes rain { from { background-position: 0 0, 0 0; } to { background-position: -70px 420px, -110px 620px; } }
+    #loading > * { position: relative; z-index: 1; max-width: min(620px, 100%); }
+    #loading .eyebrow { margin: 0; font-size: 12px; letter-spacing: .34em; text-transform: uppercase; color: #8fb6c6; }
+    #game-title { margin: 0; font-size: clamp(38px, 8vw, 84px); line-height: .95; font-weight: 800; letter-spacing: .01em; text-shadow: 0 4px 30px rgba(0, 0, 0, .6); }
+    #game-title span { display: block; color: #8fc3d6; }
+    #loading-status { margin: 0; font-size: clamp(14px, 1.6vw, 17px); color: #b9c6cf; font-weight: 500; min-height: 1.4em; }
+    #loading progress { display: block; width: min(360px, 70vw); height: 4px; border: 0; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, .12); }
+    #loading progress::-webkit-progress-bar { background: rgba(255, 255, 255, .12); border-radius: 99px; }
+    #loading progress::-webkit-progress-value { background: linear-gradient(90deg, #7fb3c8, #e0a45c); border-radius: 99px; }
+    #loading progress::-moz-progress-bar { background: linear-gradient(90deg, #7fb3c8, #e0a45c); border-radius: 99px; }
+    #loading .hint { margin: 0; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #6f7f8b; }
+    #loading-notice { margin: 0; font-size: 14px; color: #c8b48f; }
+    #loading button {
+      min-height: 44px; padding: 0 22px; border: 1px solid rgba(127, 179, 200, .7); border-radius: 8px;
+      background: rgba(10, 16, 22, .9); color: #e9eff4; font: inherit; cursor: pointer;
+    }
+    #loading button:focus-visible { outline: 3px solid #e0a45c; outline-offset: 3px; }
+    #loading[hidden] { display: none; }
+    #loading [hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { #loading::before { animation: none; } }
+    @media (max-width: 520px) { #loading { padding: 22px 20px calc(28px + env(safe-area-inset-bottom)); gap: 12px; } }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0">Tarayıcınız canvas desteklemiyor.</canvas>
+  <section id="loading" role="status" aria-live="polite">
+    <p class="eyebrow">Bir Kaito Sato hikâyesi</p>
+    <h1 id="game-title">Nexus;<span>Zero</span></h1>
+    <p id="loading-status">Yükleniyor…</p>
+    <progress id="loading-progress" aria-label="İndirme ilerlemesi"></progress>
+    <p class="hint">Alpha 1.0 • Bölüm 1 • Merak</p>
+    <p id="loading-notice" hidden></p>
+    <button id="loading-retry" type="button" hidden>Yeniden dene</button>
+    <noscript>Bu oyunu oynayabilmek için JavaScript gerekli.</noscript>
+  </section>
+  <script>
+    (() => {
+      const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":57147920,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+      const threads = false;
+      const canvas = document.getElementById('canvas');
+      const loading = document.getElementById('loading');
+      const status = document.getElementById('loading-status');
+      const progress = document.getElementById('loading-progress');
+      const notice = document.getElementById('loading-notice');
+      const retry = document.getElementById('loading-retry');
+      document.documentElement.lang = 'tr';
+      retry.addEventListener('click', () => window.location.reload());
+      let failed = false;
+      let ready = false;
+      const startedAt = performance.now();
+      let lastProgressAt = startedAt;
+      let downloadedBytes = 0;
+      let downloadComplete = false;
+      const updateNotice = () => {
+        if (failed || ready || performance.now() - startedAt < 30000) return;
+        notice.hidden = false;
+        retry.hidden = false;
+        notice.textContent = performance.now() - lastProgressAt >= 30000
+          ? 'Yeni bir yükleme ilerlemesi görünmüyor. Beklemeye devam edebilir ya da yeniden deneyebilirsiniz.'
+          : 'Hâlâ yükleniyor. Beklemeye devam edebilir ya da yeniden deneyebilirsiniz.';
+      };
+      const onWindowError = (event) => fail(event.error || new Error('Engine startup error'));
+      const onUnhandledRejection = (event) => fail(event.reason || new Error('Engine startup rejected'));
+      const startupWatch = setInterval(updateNotice, 1000);
+      const stopObserving = () => {
+        clearInterval(startupWatch);
+        window.removeEventListener('error', onWindowError);
+        window.removeEventListener('unhandledrejection', onUnhandledRejection);
+      };
+      const fail = (error) => {
+        if (failed || ready) return;
+        failed = true;
+        stopObserving();
+        console.error('[game-loading] Startup failed', error);
+        loading.hidden = false;
+        status.textContent = 'Oyun yüklenemedi. Lütfen yeniden deneyin.';
+        progress.hidden = true;
+        notice.hidden = true;
+        retry.hidden = false;
+      };
+      window.addEventListener('error', onWindowError);
+      window.addEventListener('unhandledrejection', onUnhandledRejection);
+      const onProgress = (current, total) => {
+        if (failed || ready) return;
+        if (Number.isFinite(current) && current > downloadedBytes) {
+          downloadedBytes = current;
+          lastProgressAt = performance.now();
+        }
+        if (!downloadComplete && Number.isFinite(total) && total > 0 && Number.isFinite(current) && current >= total) {
+          downloadComplete = true;
+          lastProgressAt = performance.now();
+        }
+        updateNotice();
+        if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(current) || current < 0) {
+          progress.removeAttribute('value');
+          status.textContent = 'Yükleniyor…';
+          return;
+        }
+        progress.max = total;
+        progress.value = Math.min(current, total);
+        status.textContent = current >= total ? 'Oyun başlatılıyor…' : `%${Math.floor(current / total * 100)}`;
+      };
+      const start = async () => {
+        if (failed) return;
+        try {
+          lastProgressAt = performance.now();
+          const missing = Engine.getMissingFeatures({ threads });
+          if (missing.length) throw new Error(`Missing browser features: ${missing.join(', ')}`);
+          const engine = new Engine({ ...config, canvas });
+          await engine.startGame({ onProgress });
+          if (failed) return;
+          ready = true;
+          stopObserving();
+          notice.hidden = true;
+          retry.hidden = true;
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (failed) return;
+            loading.hidden = true;
+            if (config['focusCanvas']) canvas.focus();
+          }));
+        } catch (error) {
+          fail(error);
+        }
+      };
+      const script = document.createElement('script');
+      script.src = 'index.js';
+      script.addEventListener('load', start, { once: true });
+      script.addEventListener('error', () => fail(new Error('Engine script could not be loaded')), { once: true });
+      document.head.appendChild(script);
+    })();
+  </script>
+</body>
+</html>
+
